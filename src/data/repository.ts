@@ -1,7 +1,19 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { SocialRepository } from '@/domain/social';
-import { createLocalSocialRepository } from './localSocialRepository';
+import * as SecureStore from 'expo-secure-store';
+import { createApiClient } from './apiClient';
+import { createHttpSocialRepository } from './httpSocialRepository';
 
-// Al integrar Spring Boot, cambiar únicamente esta asignación por el adaptador HTTP.
-export const socialRepository: SocialRepository =
-  createLocalSocialRepository(AsyncStorage);
+// Scope stored sessions to the configured backend so a new build cannot reuse another server's token.
+const baseUrl = process.env.EXPO_PUBLIC_API_BASE_URL;
+const tokenKey = `plaza.session.${String(baseUrl ?? '')
+  .split('')
+  .map((char) => char.charCodeAt(0).toString(16))
+  .join('')}`;
+const client = createApiClient({
+  baseUrl,
+  storage: {
+    getItem: () => SecureStore.getItemAsync(tokenKey),
+    setItem: (value) => SecureStore.setItemAsync(tokenKey, value),
+    removeItem: () => SecureStore.deleteItemAsync(tokenKey),
+  },
+});
+export const socialRepository = createHttpSocialRepository(client);

@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-This is a React Native app built with Expo Router and TypeScript. Routes live in `src/app/`; feature UI and state live in `src/features/`; reusable UI lives in `src/components/`. Keep models, validation, and the `SocialRepository` contract in `src/domain/`, with local persistence and image access in `src/data/`. Shared colors and spacing are in `src/theme/`. Put app icons and splash images in `assets/images/`, Jest tests in `tests/`, and demo behavior notes in `docs/demo.md`.
+This is a React Native app built with Expo Router and TypeScript, connected to the Spring Boot backend. Routes live in `src/app/`; feature UI and state live in `src/features/`; reusable UI lives in `src/components/`. Keep models, validation, and the `SocialRepository` contract in `src/domain/`, with the HTTP adapter, secure session storage, and image access in `src/data/`. Shared colors and spacing are in `src/theme/`. Put app icons and splash images in `assets/images/`, Jest tests in `tests/`, and setup and usage instructions in `README.md`.
 
 ## Build, Test, and Development Commands
 
@@ -26,8 +26,8 @@ Jest uses `jest-expo`; component tests use React Native Testing Library. Add beh
 
 ## Commit & Pull Request Guidelines
 
-The history currently has one Spanish, descriptive commit (`Primera version app movil (sin backend)`), so there is no established prefix scheme. Write short, specific commit subjects. In pull requests, explain the behavior changed, list checks run, link the relevant issue when one exists, and include screenshots for UI changes.
+Write short, specific commit subjects consistent with the module's history. In pull requests, explain the behavior changed, list checks run, link the relevant issue when one exists, and include screenshots for UI changes.
 
 ## Configuration & Data
 
-The current app uses local demo data through `SocialRepository`; select a future backend adapter in `src/data/repository.ts`. Do not commit Expo tokens, signing keys, or personal credentials. See `docs/demo.md` for demo accounts and data limits.
+The app uses the HTTP `SocialRepository` adapter selected in `src/data/repository.ts`. Configure `EXPO_PUBLIC_API_BASE_URL` through `.env.local` for development or the EAS environment for APK builds; JWTs are stored with SecureStore. Do not commit Expo tokens, signing keys, or personal credentials. See `README.md` for private-network access, temporary HTTPS tunnels, and APK validation.

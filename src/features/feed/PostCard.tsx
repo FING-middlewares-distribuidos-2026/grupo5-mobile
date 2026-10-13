@@ -1,4 +1,5 @@
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { PostImage } from './PostImage';
 import { Avatar } from '@/components/Avatar';
 import type { FeedPost } from '@/domain/social';
 import { colors, radius, spacing } from '@/theme/colors';
@@ -13,21 +14,18 @@ export function PostCard({ post }: { post: FeedPost }) {
   return (
     <View style={styles.card}>
       <View style={styles.heading}>
-        <Avatar name={post.author.name} uri={post.author.avatarUri} size={44} />
+        <Avatar name={post.author.name} size={44} />
         <View style={styles.author}>
           <Text style={styles.name}>{post.author.name}</Text>
-          <Text style={styles.details}>
-            @{post.author.nick} · {date}
-          </Text>
+          <Text style={styles.details}>{date}</Text>
         </View>
       </View>
       {!!post.text && <Text style={styles.body}>{post.text}</Text>}
-      {!!post.imageUri && (
-        <Image
-          source={{ uri: post.imageUri }}
-          style={styles.image}
-          resizeMode="cover"
-          accessibilityLabel={`Imagen del posteo de ${post.author.nick}`}
+      {post.image && (
+        <PostImage
+          key={`${post.image.refS3}:${post.image.contentType}`}
+          image={post.image}
+          authorName={post.author.name}
         />
       )}
     </View>
@@ -48,10 +46,4 @@ const styles = StyleSheet.create({
   name: { color: colors.text, fontSize: 15, fontWeight: '800' },
   details: { color: colors.muted, fontSize: 12, marginTop: 3 },
   body: { color: colors.text, fontSize: 15, lineHeight: 22 },
-  image: {
-    width: '100%',
-    height: 230,
-    borderRadius: radius.md,
-    backgroundColor: colors.lavender,
-  },
 });

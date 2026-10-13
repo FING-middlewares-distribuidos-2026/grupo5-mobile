@@ -6,19 +6,18 @@ const mockPublish = jest.fn(async () => undefined);
 
 jest.mock('../src/features/social/SocialProvider', () => ({
   useSocial: () => ({
-    user: { id: 'alex', nick: 'alex', name: 'Alex Demo', avatarUri: null },
+    user: { id: 'u1', name: 'Ana', email: 'ana@example.com' },
     publish: mockPublish,
   }),
 }));
 
 jest.mock('../src/data/imageLibrary', () => ({
   chooseImage: jest.fn(),
-  persistImage: jest.fn(),
 }));
 
 describe('editor de posteos', () => {
   beforeEach(() => {
-    mockPublish.mockClear();
+    mockPublish.mockReset();
   });
 
   it('muestra el exceso de caracteres e impide publicarlo', async () => {
@@ -51,6 +50,21 @@ describe('editor de posteos', () => {
     );
     await waitFor(() =>
       expect(screen.getByLabelText('Escribí tu posteo').props.value).toBe(''),
+    );
+  });
+  it('conserva el borrador cuando el backend rechaza la publicación', async () => {
+    mockPublish.mockRejectedValueOnce(new Error('Backend no disponible'));
+    const screen = await render(<PostComposer />);
+    await fireEvent.changeText(
+      screen.getByLabelText('Escribí tu posteo'),
+      'Mi borrador',
+    );
+    await fireEvent.press(screen.getByLabelText('Publicar'));
+    await waitFor(() =>
+      expect(screen.getByText('Backend no disponible')).toBeTruthy(),
+    );
+    expect(screen.getByLabelText('Escribí tu posteo').props.value).toBe(
+      'Mi borrador',
     );
   });
 });

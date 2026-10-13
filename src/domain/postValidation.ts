@@ -5,7 +5,8 @@ export const LIMIT_MESSAGE =
   'Te excediste del límite de 500 caracteres en el posteo.';
 
 export function countPostCharacters(text: string): number {
-  return Array.from(text).length;
+  // Spring @Size counts UTF-16 units, including two units per emoji.
+  return text.length;
 }
 
 export function validatePost(input: NewPost): string | null {

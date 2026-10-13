@@ -24,7 +24,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Plaza necesita acceder a tus fotos para publicar imágenes y elegir tu avatar.",
+          "photosPermission": "Plaza necesita acceder a tus fotos para publicar im\u00e1genes.",
           "microphonePermission": false
         }
       ],
@@ -37,7 +37,15 @@
         }
       ],
       "expo-font",
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
     ],
     "extra": {
       "router": {},
