@@ -2,19 +2,55 @@
 
 Aplicación React Native / Expo conectada al backend Spring Boot desplegado en Kubernetes. Comparte cuentas y publicaciones con la web.
 
-## Desarrollo
+## Desarrollo con Expo Go en la red local
 
-Usar Node.js 22 (22.13 o posterior), npm y Expo Go compatible con SDK 57.
+Usar Node.js 22 (22.13 o posterior), npm y Expo Go compatible con SDK 57. El teléfono debe estar conectado al mismo router que la PC. La PC debe mantener su acceso al cluster mediante ZeroTier y tener `kubectl` configurado.
+
+Desde el repositorio móvil, instalar dependencias:
 
 ```sh
 npm ci
-cp .env.example .env.local
-npm start
 ```
 
-La dirección de ejemplo es `http://<HOST_CLUSTER>:8080/api/v1`. El dispositivo también debe tener acceso a esa red privada, directamente o mediante la red ZeroTier del proyecto. Que la PC tenga acceso no implica que el teléfono lo tenga.
+Crear `.env.local` con la dirección del puente local, incluyendo `/api/v1`:
 
-Si necesitás el túnel del servidor de desarrollo de Expo, usá `npx expo start --tunnel`. Ese túnel transporta el bundle de desarrollo; **no publica la API**. Un APK instalado no necesita Metro ni una PC con Expo abierto.
+```dotenv
+EXPO_PUBLIC_API_BASE_URL=http://<IP_LAN_PC>:18080/api/v1
+```
+
+Los archivos `.env*`, incluidos los ejemplos, están excluidos de Git. `<IP_LAN_PC>` es la IP local de esta PC; reemplazarla por la IP de la PC que ejecute el puente si se usa otra máquina o cambia la dirección.
+
+En una terminal, levantar el puente al servicio de Kubernetes:
+
+```sh
+kubectl -n twitter port-forward --address <IP_LAN_PC> service/twitter-backend 18080:8080
+```
+
+En otra terminal, desde el repositorio móvil, iniciar Expo anunciando la IP local:
+
+```sh
+REACT_NATIVE_PACKAGER_HOSTNAME=<IP_LAN_PC> npx expo start --lan
+```
+
+Escanear el QR con Expo Go. También puede ingresarse `exp://<IP_LAN_PC>:8081` en Expo Go. Mantener abiertas ambas terminales durante las pruebas.
+
+El puerto `18080` se utiliza para la API y el `8081` para Expo. El recorrido de las solicitudes es:
+
+```text
+Expo Go en el teléfono → IP local de la PC:18080 → Kubernetes
+```
+
+Si existe una variable `EXPO_PUBLIC_API_BASE_URL` exportada en la terminal, quitarla con `unset EXPO_PUBLIC_API_BASE_URL` antes de iniciar Expo para que use `.env.local`. Después de cambiar la URL, recargar completamente la app. [Variables de Expo](https://docs.expo.dev/guides/environment-variables/).
+
+Para comprobar la conexión, abrir desde la PC y desde el navegador del teléfono:
+
+```text
+http://<IP_LAN_PC>:18080/actuator/health/liveness
+```
+
+Debe devolver `{"status":"UP"}`. Si el teléfono no llega, revisar que esté en la misma red, que el router permita comunicación entre clientes y que el firewall permita los puertos `18080` y `8081` desde la red local.
+
+Si el pod del backend se reinicia, puede ser necesario volver a ejecutar `kubectl port-forward`.
 
 ## Funcionalidad
 
@@ -28,69 +64,21 @@ Las imágenes aceptadas son JPG, PNG, WEBP y GIF, hasta 10 MB por defecto en el 
 
 El límite de texto sigue las 500 unidades UTF-16 que valida Spring: un emoji puede ocupar dos unidades.
 
-## Probar fuera de la red privada
+## APK conectado directamente al servidor
 
-El puente será:
+El APK utilizará `http://<HOST_CLUSTER>:8080/api/v1`. El teléfono que ejecute ese APK debe tener acceso a la red privada del backend, directamente o mediante ZeroTier. Un APK instalado funciona independientemente del servidor de desarrollo de Expo.
 
-```text
-APK con datos móviles → HTTPS del túnel → PC con acceso por ZeroTier → Kubernetes
-```
-
-La PC debe permanecer encendida, con ZeroTier conectado y el proceso del túnel activo. El teléfono no necesita ZeroTier cuando utiliza la URL HTTPS pública. El túnel hace accesible temporalmente la API; la autenticación JWT continúa protegiendo las operaciones existentes.
-
-### Cloudflare Quick Tunnel
-
-Instalar `cloudflared` siguiendo la [documentación oficial](https://developers.cloudflare.com/tunnel/downloads/) y agregarlo al `PATH`.
-
-```sh
-cloudflared tunnel --url http://<HOST_CLUSTER>:8080
-```
-
-Copiar la URL HTTPS mostrada y comprobar:
-
-```sh
-curl https://TU-TUNEL.trycloudflare.com/actuator/health/liveness
-```
-
-Debe devolver `{"status":"UP"}`. Para la app, usar `https://TU-TUNEL.trycloudflare.com/api/v1`.
-
-La URL cambia cuando se crea un nuevo túnel y deja de servir cuando se detiene el proceso. No requiere cuenta ni dominio. Evitar el modo `--allowed-mail`: requiere una interacción de navegador que el cliente móvil de esta app no implementa. [Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
-
-Si aparece `lookup api.trycloudflare.com ... no such host`, hay un problema con el resolver DNS de la PC, anterior a la conexión con Kubernetes. Usar otro DNS para ese proceso o la alternativa SSH siguiente.
-
-### Alternativa HTTPS por SSH
-
-Si Cloudflare no puede crear el túnel:
-
-```sh
-ssh -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes -R 80:<HOST_CLUSTER>:8080 nokey@localhost.run
-```
-
-La primera vez SSH pide confirmar la clave del host. Usar la URL **HTTPS** que imprime el servicio, agregar `/api/v1` para la app y mantener la terminal abierta. También es una dirección temporal. [Documentación de localhost.run](https://localhost.run/docs/http-tunnels/).
-
-Si la IP deja de estar disponible pero la PC conserva acceso a Kubernetes, en otra terminal puede usarse:
-
-```sh
-kubectl -n twitter port-forward service/twitter-backend 8081:8080
-```
-
-En ese caso, el destino del túnel será `http://127.0.0.1:8081` para Cloudflare, o `80:127.0.0.1:8081` para SSH.
-
-## Generar un APK con la URL elegida
-
-La URL se incorpora al bundle al compilar. Cambiar `.env.local` **no cambia un APK ya instalado**. Una nueva URL de túnel requiere generar e instalar otro APK; conviene mantener el mismo túnel activo desde el build hasta terminar las pruebas.
-
-El perfil `preview` de `eas.json` genera un APK y usa el entorno EAS `preview`. Configurar la variable en EAS, porque los archivos locales ignorados no se suben al build remoto:
+El perfil `preview` de `eas.json` genera un APK y utiliza el entorno EAS `preview`. Configurar allí la URL privada antes del próximo build:
 
 ```sh
 npx eas-cli@latest login
-npx eas-cli@latest env:set --environment preview --name EXPO_PUBLIC_API_BASE_URL --value https://TU-TUNEL.trycloudflare.com/api/v1 --visibility plaintext
+npx eas-cli@latest env:set --environment preview --name EXPO_PUBLIC_API_BASE_URL --value http://<HOST_CLUSTER>:8080/api/v1 --visibility plaintext
 npx eas-cli@latest build --platform android --profile preview
 ```
 
-Para generar un APK destinado a la red privada, usar `http://<HOST_CLUSTER>:8080/api/v1` como valor. Android está configurado para aceptar HTTP, necesario para esa dirección académica. El túnel utiliza HTTPS.
+El build remoto usa la variable de EAS; `.env.local` está ignorado y no se sube. La URL se incorpora al bundle al compilar: cambiar la variable de EAS no modifica un APK instalado. Para reemplazar un APK que apunta a un túnel público hay que generar e instalar uno nuevo. Las pruebas con Expo Go se realizan sin generar un APK. [Gestión de variables EAS](https://docs.expo.dev/eas/environment-variables/manage/).
 
-Para probar con Expo Go, cambiar la variable en `.env.local` y recargar completamente la app. Si existe una variable del mismo nombre exportada en la terminal, esa variable puede tener precedencia. [Variables de Expo](https://docs.expo.dev/guides/environment-variables/) y [gestión de variables EAS](https://docs.expo.dev/eas/environment-variables/manage/).
+Android está configurado para aceptar HTTP, necesario para acceder al backend y al puente local.
 
 ## Verificación
 
@@ -99,17 +87,16 @@ npm test
 npm run typecheck
 npm run lint
 npm run format:check
-npx expo export --platform android
 ```
 
-Comprobación en un APK instalado, con Wi-Fi apagado y datos móviles:
+Comprobaciones en Expo Go:
 
-1. Abrir la URL de salud HTTPS del túnel desde el navegador del teléfono.
-2. Crear una cuenta desde la app, cerrar sesión e ingresar otra vez.
-3. Publicar texto, imagen sola y texto con imagen. Confirmar que aparecen al actualizar la web.
+1. Abrir la URL de salud del puente desde el navegador del teléfono.
+2. Abrir la app mediante el QR, crear una cuenta, cerrar sesión e ingresar nuevamente.
+3. Publicar texto, imagen sola y texto con imagen; comprobar los resultados desde la web.
 4. Crear una publicación desde la web y refrescar el feed móvil.
-5. Cargar más páginas si hay más de 20 publicaciones.
-6. Reiniciar la app y comprobar la sesión. Con JWT vencido debe volver al ingreso.
-7. Detener el túnel y comprobar que se informa el error de conexión y se conserva el borrador. Reiniciarlo implica una nueva URL y otro APK.
+5. Cargar más páginas cuando haya más de 20 publicaciones.
+6. Reiniciar la app y comprobar la sesión; con JWT vencido debe volver al ingreso.
+7. Detener el puente y comprobar el mensaje de conexión y la conservación del borrador; volver a iniciarlo y reintentar.
 
-Nunca agregar contraseñas, JWT o tokens de Expo a variables `EXPO_PUBLIC_` ni a Git. Las URLs son configuración pública.
+Nunca agregar contraseñas, JWT o tokens de Expo a variables `EXPO_PUBLIC_` ni a Git. Las URLs se configuran localmente o en EAS.
