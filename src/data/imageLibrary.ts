@@ -1,32 +1,30 @@
-import { Directory, File, Paths } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
+import type { SelectedImage } from '@/domain/social';
 
-export async function chooseImage(): Promise<string | null> {
+const MIME_TYPES: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+};
+export async function chooseImage(): Promise<SelectedImage | null> {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted) {
+  if (!permission.granted)
     throw new Error('Permití el acceso a la galería para elegir una imagen.');
-  }
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     allowsEditing: false,
     quality: 0.8,
   });
   if (result.canceled || !result.assets[0]) return null;
-  return result.assets[0].uri;
-}
-
-export async function persistImage(uri: string): Promise<string> {
-  const directory = new Directory(Paths.document, 'plaza-images');
-  directory.create({ idempotent: true });
-  const extension = uri.split('?')[0].split('.').pop()?.toLowerCase();
-  const safeExtension =
-    extension && /^(jpg|jpeg|png|webp|heic|gif)$/.test(extension)
-      ? extension
-      : 'jpg';
-  const target = new File(
-    directory,
-    `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${safeExtension}`,
-  );
-  await new File(uri).copy(target);
-  return target.uri;
+  const asset = result.assets[0];
+  const name = asset.fileName ?? asset.uri.split('/').pop() ?? 'imagen';
+  const extension = name.split('.').pop()?.toLowerCase() ?? '';
+  const mimeType = asset.mimeType ?? MIME_TYPES[extension];
+  if (!mimeType || !Object.values(MIME_TYPES).includes(mimeType))
+    throw new Error('La imagen debe ser JPG, PNG, WEBP o GIF.');
+  if (asset.fileSize && asset.fileSize > 10 * 1024 * 1024)
+    throw new Error('La imagen no puede superar los 10 MB.');
+  return { uri: asset.uri, name, mimeType, size: asset.fileSize };
 }

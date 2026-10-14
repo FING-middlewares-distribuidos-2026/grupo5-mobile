@@ -1,27 +1,14 @@
-import { useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActionButton } from '@/components/ActionButton';
 import { PostCard } from '@/features/feed/PostCard';
 import { PostComposer } from '@/features/feed/PostComposer';
 import { useSocial } from '@/features/social/SocialProvider';
 import { colors, spacing } from '@/theme/colors';
 
 export default function FeedScreen() {
-  const { posts, refreshPosts } = useSocial();
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState('');
-
-  async function refresh() {
-    setRefreshing(true);
-    setError('');
-    try {
-      await refreshPosts();
-    } catch {
-      setError('No se pudo actualizar el feed.');
-    } finally {
-      setRefreshing(false);
-    }
-  }
+  const { posts, refreshPosts, loadMore, hasMore, feedBusy, feedError } =
+    useSocial();
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -35,25 +22,52 @@ export default function FeedScreen() {
         keyboardDismissMode="on-drag"
         refreshControl={
           <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => void refresh()}
+            refreshing={feedBusy}
+            onRefresh={() => void refreshPosts()}
             tintColor={colors.primary}
           />
         }
+        ListEmptyComponent={
+          <Text style={styles.tagline}>
+            {feedBusy
+              ? 'Cargando publicaciones...'
+              : feedError
+                ? 'Reintentá para cargar las publicaciones.'
+                : 'Todavía no hay publicaciones.'}
+          </Text>
+        }
+        ListFooterComponent={
+          <View style={{ marginTop: spacing.lg }}>
+            {feedError && (
+              <ActionButton
+                label="Reintentar feed"
+                variant="secondary"
+                onPress={() => void refreshPosts()}
+                loading={feedBusy}
+              />
+            )}
+            {hasMore && (
+              <ActionButton
+                label="Cargar más"
+                variant="secondary"
+                onPress={() => void loadMore()}
+                loading={feedBusy}
+              />
+            )}
+          </View>
+        }
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text style={styles.brand}>
-              plaza<Text style={styles.dot}>.</Text>
-            </Text>
+            <Text style={styles.brand}>Twitter</Text>
             <Text style={styles.tagline}>Tu espacio para compartir</Text>
             <PostComposer />
             <View style={styles.feedHeading}>
               <Text style={styles.feedTitle}>Para vos</Text>
               <Text style={styles.feedCount}>{posts.length} posteos</Text>
             </View>
-            {!!error && (
+            {!!feedError && (
               <Text accessibilityRole="alert" style={styles.error}>
-                {error}
+                {feedError}
               </Text>
             )}
           </View>
@@ -73,7 +87,6 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: -1,
   },
-  dot: { color: colors.primary },
   tagline: {
     color: colors.muted,
     marginTop: -spacing.md,

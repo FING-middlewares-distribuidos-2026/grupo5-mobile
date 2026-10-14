@@ -1,9 +1,9 @@
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { colors } from '@/theme/colors';
 
-type Props = { name: string; uri: string | null; size?: number };
+type Props = { name: string; size?: number };
 
-export function Avatar({ name, uri, size = 48 }: Props) {
+export function Avatar({ name, size = 48 }: Props) {
   const initials = name
     .trim()
     .split(/\s+/)
@@ -11,14 +11,6 @@ export function Avatar({ name, uri, size = 48 }: Props) {
     .map((part) => part[0]?.toUpperCase())
     .join('');
   const dimensions = { width: size, height: size, borderRadius: size / 2 };
-  if (uri)
-    return (
-      <Image
-        source={{ uri }}
-        style={[styles.avatar, dimensions]}
-        accessibilityLabel={`Foto de ${name}`}
-      />
-    );
   return (
     <View
       style={[styles.placeholder, dimensions]}
@@ -32,7 +24,6 @@ export function Avatar({ name, uri, size = 48 }: Props) {
 }
 
 const styles = StyleSheet.create({
-  avatar: { backgroundColor: colors.lavender },
   placeholder: {
     alignItems: 'center',
     justifyContent: 'center',

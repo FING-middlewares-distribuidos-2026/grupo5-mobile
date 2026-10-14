@@ -10,19 +10,21 @@ import {
 import { ActionButton } from '@/components/ActionButton';
 import { AppIcon } from '@/components/AppIcon';
 import { Avatar } from '@/components/Avatar';
-import { chooseImage, persistImage } from '@/data/imageLibrary';
+import { chooseImage } from '@/data/imageLibrary';
 import {
   countPostCharacters,
   MAX_POST_LENGTH,
   validatePost,
 } from '@/domain/postValidation';
 import { useSocial } from '@/features/social/SocialProvider';
+import type { SelectedImage } from '@/domain/social';
 import { colors, radius, spacing } from '@/theme/colors';
 
 export function PostComposer() {
   const { user, publish } = useSocial();
   const [text, setText] = useState('');
-  const [imageUri, setImageUri] = useState<string | null>(null);
+  const [image, setImage] = useState<SelectedImage | null>(null);
+  const imageUri = image?.uri ?? null;
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const count = countPostCharacters(text);
@@ -34,7 +36,7 @@ export function PostComposer() {
     try {
       const selected = await chooseImage();
       if (selected) {
-        setImageUri(selected);
+        setImage(selected);
         setError('');
       }
     } catch (cause) {
@@ -54,10 +56,9 @@ export function PostComposer() {
     setBusy(true);
     setError('');
     try {
-      const savedImageUri = imageUri ? await persistImage(imageUri) : null;
-      await publish({ text, imageUri: savedImageUri });
+      await publish({ text, imageUri, ...(image ? { image } : {}) });
       setText('');
-      setImageUri(null);
+      setImage(null);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -72,19 +73,16 @@ export function PostComposer() {
   return (
     <View style={styles.card}>
       <View style={styles.heading}>
-        <Avatar
-          name={user?.name ?? ''}
-          uri={user?.avatarUri ?? null}
-          size={42}
-        />
+        <Avatar name={user?.name ?? ''} size={42} />
         <View>
           <Text style={styles.title}>¿Qué querés compartir?</Text>
-          <Text style={styles.subtitle}>Publicá como @{user?.nick}</Text>
+          <Text style={styles.subtitle}>Publicá como {user?.name}</Text>
         </View>
       </View>
       <TextInput
         accessibilityLabel="Escribí tu posteo"
         multiline
+        editable={!busy}
         placeholder="Una idea, una historia, una pregunta..."
         placeholderTextColor={colors.muted}
         value={text}
@@ -105,7 +103,8 @@ export function PostComposer() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Quitar imagen"
-            onPress={() => setImageUri(null)}
+            disabled={busy}
+            onPress={() => setImage(null)}
             style={styles.removeImage}
           >
             <AppIcon name="close" color={colors.surface} size={18} />
@@ -116,6 +115,7 @@ export function PostComposer() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Agregar imagen desde galería"
+          disabled={busy}
           onPress={() => void addImage()}
           style={styles.addImage}
         >
