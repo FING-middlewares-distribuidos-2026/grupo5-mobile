@@ -58,9 +58,7 @@ export default function FeedScreen() {
         }
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text style={styles.brand}>
-              plaza<Text style={styles.dot}>.</Text>
-            </Text>
+            <Text style={styles.brand}>Twitter</Text>
             <Text style={styles.tagline}>Tu espacio para compartir</Text>
             <PostComposer />
             <View style={styles.feedHeading}>
@@ -89,7 +87,6 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: -1,
   },
-  dot: { color: colors.primary },
   tagline: {
     color: colors.muted,
     marginTop: -spacing.md,

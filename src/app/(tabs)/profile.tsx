@@ -31,7 +31,7 @@ export default function ProfileScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>Tu perfil</Text>
-        <Text style={styles.subtitle}>Tu cuenta de Plaza.</Text>
+        <Text style={styles.subtitle}>Tu cuenta de Twitter.</Text>
         <View style={styles.card}>
           <Avatar name={user?.name ?? ''} size={104} />
           <Text style={styles.name}>{user?.name}</Text>

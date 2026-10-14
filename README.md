@@ -1,4 +1,4 @@
-# Plaza móvil
+# Twitter móvil
 
 Aplicación React Native / Expo conectada al backend Spring Boot desplegado en Kubernetes. Comparte cuentas y publicaciones con la web.
 
@@ -65,6 +65,8 @@ Las imágenes aceptadas son JPG, PNG, WEBP y GIF, hasta 10 MB por defecto en el 
 El límite de texto sigue las 500 unidades UTF-16 que valida Spring: un emoji puede ocupar dos unidades.
 
 ## APK conectado directamente al servidor
+
+La aplicación se muestra como **Twitter**. Para actualizar el nombre en el lanzador de Android hay que generar e instalar un nuevo APK. Los identificadores de la aplicación y del almacenamiento se conservan para mantener la compatibilidad con la instalación y las sesiones actuales. Los cambios de interfaz se pueden probar en Expo Go.
 
 El APK utilizará `http://<HOST_CLUSTER>:8080/api/v1`. El teléfono que ejecute ese APK debe tener acceso a la red privada del backend, directamente o mediante ZeroTier. Un APK instalado funciona independientemente del servidor de desarrollo de Expo.
 

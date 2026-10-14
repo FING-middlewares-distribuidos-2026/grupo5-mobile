@@ -10,7 +10,7 @@ export default function Index() {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.brand}>plaza.</Text>
+        <Text style={styles.brand}>Twitter</Text>
       </View>
     );
   if (startupError)

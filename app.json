@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Plaza",
+    "name": "Twitter",
     "slug": "grupo5-mobile",
     "scheme": "plaza",
     "version": "1.0.0",
@@ -24,7 +24,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Plaza necesita acceder a tus fotos para publicar im\u00e1genes.",
+          "photosPermission": "Twitter necesita acceder a tus fotos para publicar im\u00e1genes.",
           "microphonePermission": false
         }
       ],
