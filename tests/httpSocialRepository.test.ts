@@ -1,7 +1,49 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { TextDecoder, TextEncoder } from 'node:util';
 import { createApiClient } from '../src/data/apiClient';
 import { createHttpSocialRepository } from '../src/data/httpSocialRepository';
 import { response, memoryStorage } from './helpers/api';
+
+const mockImageBytes = new Uint8Array([137, 80, 78, 71, 0, 255]);
+const mockReadFileBytes = jest.fn(async () => mockImageBytes);
+jest.mock('expo-file-system', () => ({
+  File: class {
+    readonly uri: string;
+    constructor(mockUri: string) {
+      this.uri = mockUri;
+    }
+    get name() {
+      return this.uri.split('/').pop() ?? 'image';
+    }
+    get type() {
+      return this.name.endsWith('.png') ? 'image/png' : 'image/jpeg';
+    }
+    bytes() {
+      return mockReadFileBytes();
+    }
+  },
+}));
+
+// Use Expo's actual serializer: a mocked fetch alone cannot detect invalid parts.
+const { convertFormDataAsync } = jest.requireActual<{
+  convertFormDataAsync(
+    form: FormData,
+    boundary?: string,
+  ): Promise<{ body: Uint8Array; boundary: string }>;
+}>('expo/src/winter/fetch/convertFormData');
+const { installFormDataPatch } = jest.requireActual<{
+  installFormDataPatch(form: typeof FormData): typeof FormData;
+}>('expo/src/winter/FormData');
+const { default: NativeFormData } = jest.requireActual<{
+  default: typeof FormData;
+}>('react-native/Libraries/Network/FormData');
+globalThis.FormData = installFormDataPatch(NativeFormData);
+globalThis.TextEncoder = TextEncoder;
+globalThis.TextDecoder = TextDecoder;
+
+beforeEach(() => {
+  mockReadFileBytes.mockClear();
+});
 
 const user = { id: 'u1', nombre: 'Ana', email: 'ana@example.com' };
 const post = {
@@ -161,5 +203,84 @@ describe('repositorio HTTP', () => {
     expect(JSON.parse(fetchImpl.mock.calls[1][1]?.body as string)).toEqual({
       texto: 'Hola',
     });
+  });
+  it.each([
+    { text: '', filename: 'photo.png', mimeType: 'image/png' },
+    { text: 'Foto con texto', filename: 'photo.jpg', mimeType: 'image/jpeg' },
+  ])(
+    'serializa $filename con el conversor real de Expo antes de publicar',
+    async ({ text, filename, mimeType }) => {
+      const { fetchImpl, client, repository } = setup();
+      await client.restoreToken();
+      const uploaded = { refS3: 'uploads/u1/image', contentType: mimeType };
+      let multipart: Uint8Array | undefined;
+      fetchImpl.mockImplementation(async (url, options) => {
+        if (String(url).endsWith('/imagenes')) {
+          expect((options?.headers as Headers).get('Authorization')).toBe(
+            'Bearer saved-token',
+          );
+          expect((options?.headers as Headers).has('Content-Type')).toBe(false);
+          const converted = await convertFormDataAsync(
+            options?.body as FormData,
+            'test-boundary',
+          );
+          multipart = converted.body;
+          return response(uploaded, 201);
+        }
+        return response({ ...post, texto: text, imagen: uploaded }, 201);
+      });
+      const uri = `file:///cache/${filename}`;
+      await repository.publishPost({
+        text,
+        imageUri: uri,
+        image: { uri, name: filename, mimeType },
+      });
+      expect(mockReadFileBytes).toHaveBeenCalledTimes(1);
+      const serialized = new TextDecoder().decode(multipart);
+      expect(serialized).toContain(
+        `content-disposition: form-data; name="file"; filename="${filename}"`,
+      );
+      expect(serialized).toContain(`content-type: ${mimeType}`);
+      expect(serialized).toContain('--test-boundary--');
+      const payloadStart = serialized.indexOf('\r\n\r\n') + 4;
+      expect(
+        multipart?.slice(payloadStart, payloadStart + mockImageBytes.length),
+      ).toEqual(mockImageBytes);
+      expect(JSON.parse(fetchImpl.mock.calls[1][1]?.body as string)).toEqual({
+        texto: text,
+        imagen: uploaded,
+      });
+    },
+  );
+  it('el conversor real rechaza el descriptor URI que causaba el error', async () => {
+    const form = new FormData();
+    form.append('file', {
+      uri: 'file:///photo.png',
+      name: 'photo.png',
+      type: 'image/png',
+    } as unknown as Blob);
+    await expect(convertFormDataAsync(form)).rejects.toThrow(
+      'Unsupported FormDataPart implementation',
+    );
+  });
+  it('conserva el error de lectura del archivo y no crea la publicación', async () => {
+    const { fetchImpl, client, repository } = setup();
+    await client.restoreToken();
+    mockReadFileBytes.mockRejectedValueOnce(
+      new Error('No se pudo leer la imagen.'),
+    );
+    fetchImpl.mockImplementation(async (_url, options) => {
+      await convertFormDataAsync(options?.body as FormData);
+      return response({}, 201);
+    });
+    const uri = 'file:///photo.png';
+    await expect(
+      repository.publishPost({
+        text: 'Mi borrador',
+        imageUri: uri,
+        image: { uri, name: 'photo.png', mimeType: 'image/png' },
+      }),
+    ).rejects.toThrow('No se pudo leer la imagen.');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });

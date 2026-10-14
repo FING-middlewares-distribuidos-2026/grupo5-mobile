@@ -1,3 +1,4 @@
+import { File } from 'expo-file-system';
 import { validatePost } from '@/domain/postValidation';
 import type {
   FeedPost,
@@ -86,12 +87,8 @@ export function createHttpSocialRepository(
         if (!input.image)
           throw new Error('Volvé a seleccionar la imagen para publicarla.');
         const form = new FormData();
-        // React Native's FormData accepts a file descriptor instead of a browser Blob.
-        form.append('file', {
-          uri: input.image.uri,
-          name: input.image.name,
-          type: input.image.mimeType,
-        } as unknown as Blob);
+        // Expo's multipart serializer reads the bytes and MIME type from File.
+        form.append('file', new File(input.image.uri));
         uploaded = await client.request<UploadedImage>('/imagenes', {
           method: 'POST',
           body: form,

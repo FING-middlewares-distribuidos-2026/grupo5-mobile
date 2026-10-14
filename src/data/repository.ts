@@ -1,3 +1,4 @@
+import { fetch as expoFetch } from 'expo/fetch';
 import * as SecureStore from 'expo-secure-store';
 import { createApiClient } from './apiClient';
 import { createHttpSocialRepository } from './httpSocialRepository';
@@ -10,6 +11,7 @@ const tokenKey = `plaza.session.${String(baseUrl ?? '')
   .join('')}`;
 const client = createApiClient({
   baseUrl,
+  fetchImpl: expoFetch,
   storage: {
     getItem: () => SecureStore.getItemAsync(tokenKey),
     setItem: (value) => SecureStore.setItemAsync(tokenKey, value),
