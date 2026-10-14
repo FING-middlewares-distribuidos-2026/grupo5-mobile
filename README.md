@@ -18,18 +18,20 @@ Crear `.env.local` con la dirección del puente local, incluyendo `/api/v1`:
 EXPO_PUBLIC_API_BASE_URL=http://<IP_LAN_PC>:18080/api/v1
 ```
 
-Los archivos `.env*`, incluidos los ejemplos, están excluidos de Git. `<IP_LAN_PC>` es la IP local de esta PC; reemplazarla por la IP de la PC que ejecute el puente si se usa otra máquina o cambia la dirección.
+Los archivos `.env*`, incluidos los ejemplos, están excluidos de Git. `<IP_LAN_PC>` es un placeholder: reemplazarlo localmente por la IP de la PC que ejecute el puente. Las direcciones reales de la PC y del cluster se configuran fuera de Git; nunca deben publicarse en documentación, código ni ejemplos.
 
 En una terminal, levantar el puente al servicio de Kubernetes:
 
 ```sh
-kubectl -n twitter port-forward --address <IP_LAN_PC> service/twitter-backend 18080:8080
+read -r -p "IP local de la PC: " PC_LAN_IP
+kubectl -n twitter port-forward --address "$PC_LAN_IP" service/twitter-backend 18080:8080
 ```
 
 En otra terminal, desde el repositorio móvil, iniciar Expo anunciando la IP local:
 
 ```sh
-REACT_NATIVE_PACKAGER_HOSTNAME=<IP_LAN_PC> npx expo start --lan
+read -r -p "IP local de la PC: " PC_LAN_IP
+REACT_NATIVE_PACKAGER_HOSTNAME="$PC_LAN_IP" npx expo start --lan
 ```
 
 Escanear el QR con Expo Go. También puede ingresarse `exp://<IP_LAN_PC>:8081` en Expo Go. Mantener abiertas ambas terminales durante las pruebas.
@@ -68,13 +70,14 @@ El límite de texto sigue las 500 unidades UTF-16 que valida Spring: un emoji pu
 
 La aplicación se muestra como **Twitter**. Para actualizar el nombre en el lanzador de Android hay que generar e instalar un nuevo APK. Los identificadores de la aplicación y del almacenamiento se conservan para mantener la compatibilidad con la instalación y las sesiones actuales. Los cambios de interfaz se pueden probar en Expo Go.
 
-El APK utilizará `http://<HOST_CLUSTER>:8080/api/v1`. El teléfono que ejecute ese APK debe tener acceso a la red privada del backend, directamente o mediante ZeroTier. Un APK instalado funciona independientemente del servidor de desarrollo de Expo.
+El APK obtiene la URL del backend desplegado en el cluster de Kubernetes mediante `EXPO_PUBLIC_API_BASE_URL`, configurada en el entorno de EAS utilizado por el build. El formato de referencia es `http://<HOST_CLUSTER>:8080/api/v1`; `<HOST_CLUSTER>` es un placeholder, no una dirección real. El teléfono que ejecute ese APK debe tener acceso a la red privada del backend, directamente o mediante ZeroTier. Un APK instalado funciona independientemente del servidor de desarrollo de Expo.
 
-El perfil `preview` de `eas.json` genera un APK y utiliza el entorno EAS `preview`. Configurar allí la URL privada antes del próximo build:
+El perfil `preview` de `eas.json` genera un APK y utiliza el entorno EAS `preview`. Configurar allí la URL privada antes del próximo build, ingresándola cuando el comando la solicite. La URL debe incluir `/api/v1`; no guardarla en archivos versionados:
 
 ```sh
 npx eas-cli@latest login
-npx eas-cli@latest env:set --environment preview --name EXPO_PUBLIC_API_BASE_URL --value http://<HOST_CLUSTER>:8080/api/v1 --visibility plaintext
+read -r -p "URL del backend del cluster (incluyendo /api/v1): " BACKEND_BASE_URL
+npx eas-cli@latest env:set --environment preview --name EXPO_PUBLIC_API_BASE_URL --value "$BACKEND_BASE_URL" --visibility plaintext
 npx eas-cli@latest build --platform android --profile preview
 ```
 

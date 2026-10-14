@@ -31,3 +31,5 @@ Write short, specific commit subjects consistent with the module's history. In p
 ## Configuration & Data
 
 The app uses the HTTP `SocialRepository` adapter selected in `src/data/repository.ts`. Configure `EXPO_PUBLIC_API_BASE_URL` through the ignored `.env.local` for Expo Go development via the PC LAN bridge on port 18080. APK builds use the private backend URL from the EAS `preview` environment. Follow the LAN setup in `README.md`; JWTs are stored with SecureStore. Do not commit Expo tokens, signing keys, or personal credentials. See `README.md` for private-network access, temporary HTTPS tunnels, and APK validation.
+
+Never publish actual cluster or LAN IP addresses in tracked files, documentation, code, or examples. Use `<HOST_CLUSTER>` and `<IP_LAN_PC>` placeholders in documentation. Configure actual URLs only in ignored local environment files or EAS environments, and check tracked files and commits before publishing changes. Keep all `.env*` files, including examples, excluded from Git.
