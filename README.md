@@ -85,6 +85,33 @@ El build remoto usa la variable de EAS; `.env.local` está ignorado y no se sube
 
 Android está configurado para aceptar HTTP, necesario para acceder al backend y al puente local.
 
+## GitHub Actions: controles y APK
+
+El workflow **Mobile** ejecuta `npm ci`, los tests en modo CI, TypeScript, lint y formato con Node.js 22. Se ejecuta en los PR hacia `main`, después de cada actualización de `main` (incluidos los merges) y cuando se solicita manualmente. El check obligatorio se llama **Mobile checks**. Los tests usan mocks: no requieren acceso al backend, credenciales de Expo ni conexión a la red privada del cluster.
+
+El job **Android APK** se ejecuta únicamente de forma manual sobre `main`, después de que **Mobile checks** termine correctamente. Usa el perfil y el entorno EAS `preview` existentes, con las credenciales Android guardadas en EAS. Espera a que termine el build: si EAS falla, el workflow falla. No se generan APK automáticamente en cada merge.
+
+### Configuración inicial del repositorio
+
+1. Crear un [token de acceso de Expo](https://expo.dev/settings/access-tokens) con una cuenta que tenga acceso al proyecto y a sus credenciales Android. En GitHub, abrir **Settings → Secrets and variables → Actions → New repository secret** y guardarlo como `EXPO_TOKEN`. La sesión local de `eas login` no autentica GitHub Actions. No pegar el token en archivos, PR ni logs.
+2. Confirmar en EAS que `EXPO_PUBLIC_API_BASE_URL` del entorno `preview` apunta al backend privado y termina en `/api/v1`. La URL se administra exclusivamente en EAS; no agregarla al YAML ni a GitHub como una segunda fuente de configuración. Para evitar mostrarla en los logs de EAS, puede utilizarse visibilidad `sensitive`. La URL sigue siendo extraíble del APK porque forma parte del bundle.
+3. Publicar este workflow en un PR hacia `main` y esperar una ejecución de **Mobile checks**, para que GitHub permita seleccionarlo como check obligatorio.
+4. Con permisos de administración, abrir **Settings → Branches → Branch protection rules** y crear o actualizar la protección de `main`, conservando las restricciones existentes. Activar **Require a pull request before merging**, **Require status checks to pass before merging**, seleccionar **Mobile checks** y activar **Require branches to be up to date before merging**. Impedir los bypass, incluidos los de administradores, y mantener deshabilitados los force pushes y la eliminación de la rama. Si la organización administra estas reglas mediante rulesets, aplicar allí los mismos requisitos.
+5. Si GitHub no permite configurar la protección, comprobar que la cuenta tenga permisos de administración y que el plan de la organización admita esta función para el repositorio. El workflow por sí solo no bloquea merges: la regla debe quedar activa en GitHub.
+
+Los controles de PR funcionan sin `EXPO_TOKEN`; ese secret se utiliza únicamente en el job de APK. Un primer build interactivo con `eas build --platform android --profile preview` debe haber configurado las credenciales antes de utilizar el modo no interactivo de CI. Revisar también la cuota de builds de la cuenta y los tiempos de espera de EAS. El job de APK tiene un límite de 120 minutos; cancelarlo en GitHub no garantiza cancelar el build remoto.
+
+### Generar y descargar un APK
+
+1. Una vez que el workflow esté en `main`, abrir **Actions → Mobile → Run workflow**, seleccionar la rama **main** y ejecutar. Si se selecciona otra rama, se ejecutan los controles y se omite el APK.
+2. Esperar que terminen **Mobile checks** y **Android APK**. El resumen de la ejecución incluye el commit y un enlace al build de EAS.
+3. En **Artifacts**, descargar `twitter-apk-<COMMIT>` y extraer el archivo `.apk`. GitHub lo conserva durante 14 días, sujeto al límite de retención del repositorio. El enlace de EAS permite consultar el build mientras esté disponible en Expo.
+4. Instalar el APK en un teléfono con acceso directo a la red privada o mediante ZeroTier/VPN. Comprobar inicio de sesión y carga del feed. No necesita Expo Go ni el puente de desarrollo de la PC.
+
+Cambiar la URL en EAS requiere generar e instalar otro APK. Una IP interna de Kubernetes necesita una ruta accesible desde el teléfono; compilar el APK no configura esa conectividad. GitHub y EAS no necesitan llegar al backend para los tests actuales ni para incorporar su URL al build.
+
+Referencias: [EAS Build desde CI](https://docs.expo.dev/build/building-on-ci/) y [protección de ramas en GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
+
 ## Verificación
 
 ```sh
