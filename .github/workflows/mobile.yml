@@ -1,0 +1,132 @@
+name: Mobile
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+env:
+  CI: '1'
+  EXPO_NO_DOTENV: '1'
+
+jobs:
+  checks:
+    name: Mobile checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Tests
+        run: npm test -- --ci
+
+      - name: TypeScript
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Formatting
+        run: npm run format:check
+
+  apk:
+    name: Android APK
+    needs: checks
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Check Expo token
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo '::error::Configure the EXPO_TOKEN repository secret before building an APK.'
+            exit 1
+          fi
+
+      - name: Setup EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: '25.0.0'
+          packager: npm
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build APK on EAS
+        run: eas build --platform android --profile preview --non-interactive --wait --json > "$RUNNER_TEMP/eas-build.json"
+
+      - name: Read completed build
+        id: build
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+
+          const builds = JSON.parse(readFileSync(join(process.env.RUNNER_TEMP, 'eas-build.json'), 'utf8'));
+          const build = builds.find((item) => item.platform === 'ANDROID');
+          const apkUrl = build?.artifacts?.applicationArchiveUrl ?? build?.artifacts?.buildUrl;
+          if (build?.status !== 'FINISHED' || !apkUrl) {
+            throw new Error('EAS did not return a finished Android build with an APK artifact.');
+          }
+          const url = new URL(apkUrl);
+          if (url.protocol !== 'https:') {
+            throw new Error('The APK download must use HTTPS.');
+          }
+          const { expo } = JSON.parse(readFileSync('app.json', 'utf8'));
+          const buildUrl = `https://expo.dev/accounts/${encodeURIComponent(expo.owner)}/projects/${encodeURIComponent(expo.slug)}/builds/${encodeURIComponent(build.id)}`;
+          appendFileSync(process.env.GITHUB_OUTPUT, `apk_url=${url.href}\n`);
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Android APK\n\nCommit: \`${process.env.GITHUB_SHA}\`\n\n[Build en EAS](${buildUrl})\n\nDescargar el APK desde **Artifacts** de esta ejecución (disponible durante 14 días).\n`);
+          NODE
+
+      - name: Download APK
+        env:
+          APK_URL: ${{ steps.build.outputs.apk_url }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/apk"
+          curl --fail --location --silent --show-error --retry 3 \
+            --connect-timeout 30 --max-time 600 \
+            --output "$RUNNER_TEMP/apk/twitter-$GITHUB_SHA.apk" "$APK_URL"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: twitter-apk-${{ github.sha }}
+          path: ${{ runner.temp }}/apk/*.apk
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
