@@ -21,7 +21,7 @@ env:
 jobs:
   checks:
     name: Mobile checks
-    runs-on: ubuntu-latest
+    runs-on: grupo5-mobile # runner ARC en el cluster (nodo CI grupo5-7)
     timeout-minutes: 20
     steps:
       - name: Checkout
